@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trade Show ID Signs – Editor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="editor-page">
+  <div class="app-shell">
+    <aside class="toolbar-col" aria-label="Sign controls">
+      <header class="toolbar-brand">
+        <h1>Trade Show ID Signs <span class="version">v0.1</span></h1>
+        <p class="subtitle">Import exhibitors, add a logo, tune layout, then print.</p>
+      </header>
+
+      <div class="toolbar-scroll">
+        <section class="toolbar-section panel">
+          <h2>1. Event &amp; data</h2>
+          <div class="stack">
+            <label class="file-label">
+              Exhibitor list (.csv)
+              <input type="file" id="csvInput" accept=".csv,text/csv" />
+            </label>
+            <label class="file-label">
+              Default Company Logo (.png / .svg) — 2.5×2.5 in max, used when no per-company logo
+              <input type="file" id="logoInput" accept=".png,.svg,image/png,image/svg+xml" />
+            </label>
+            <label class="file-label">
+              Event logo – banner (.png / .svg)
+              <input type="file" id="eventLogoInput" accept=".png,.svg,image/png,image/svg+xml" />
+            </label>
+            <label class="file-label">
+              Prepared list with logos (.json) — from List Formatting Page
+              <input type="file" id="preparedInput" accept=".json,application/json" />
+            </label>
+          </div>
+          <div id="csvStatus" class="status" aria-live="polite"></div>
+        </section>
+
+        <section class="toolbar-section panel">
+          <h2>2. Page &amp; orientation</h2>
+          <div class="stack">
+            <label>
+              Paper size
+              <select id="paperSize">
+                <option value="11x17" selected>11 × 17 in (Tabloid)</option>
+                <option value="8.5x11">8.5 × 11 in (Letter)</option>
+                <option value="8.5x14">8.5 × 14 in (Legal)</option>
+                <option value="a4">A4</option>
+                <option value="a3">A3</option>
+              </select>
+            </label>
+            <fieldset class="orient">
+              <legend>Orientation</legend>
+              <label><input type="radio" name="orientation" value="portrait" /> Portrait</label>
+              <label><input type="radio" name="orientation" value="landscape" checked /> Landscape</label>
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="toolbar-section panel">
+          <h2>3. Typography</h2>
+          <div class="font-actions">
+            <button type="button" id="btnListSystemFonts" class="btn secondary btn-block">List fonts on this computer</button>
+            <label class="file-label">
+              Add font file (.ttf, .otf, .woff…)
+              <input type="file" id="fontCustomInput" multiple accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2,application/font-woff,application/x-font-ttf,application/x-font-opentype" />
+            </label>
+          </div>
+          <div id="fontSystemStatus" class="status font-status" aria-live="polite"></div>
+          <div class="stack">
+            <label>
+              Company name font
+              <select id="fontCompany" aria-label="Company name font"></select>
+            </label>
+            <label>
+              Booth number font
+              <select id="fontBooth" aria-label="Booth number font"></select>
+            </label>
+          </div>
+        </section>
+
+        <section class="toolbar-section panel">
+          <h2>4. Logo &amp; booth placement</h2>
+          <div class="placement-grid screen-only" aria-hidden="true">
+            <div class="pg-cell">1</div>
+            <div class="pg-cell">2</div>
+            <div class="pg-cell">3</div>
+            <div class="placement-mid">Company</div>
+            <div class="pg-cell">4</div>
+            <div class="pg-cell">5</div>
+            <div class="pg-cell">6</div>
+          </div>
+          <div class="stack">
+            <label>
+              Company logo position
+              <select id="logoPos"></select>
+            </label>
+            <label>
+              Booth number position
+              <select id="boothPos"></select>
+            </label>
+          </div>
+        </section>
+
+        <section class="toolbar-section panel">
+          <h2>5. Layout</h2>
+          <div class="sliders">
+            <label>Bleed / outer margin (in) <input type="range" id="pagePad" min="0.2" max="1.2" step="0.05" value="0.5" /> <span id="pagePadVal"></span></label>
+            <label>Company logo max size (in) <input type="range" id="logoMaxSide" min="1" max="2.5" step="0.1" value="2.5" /> <span id="logoMaxSideVal"></span></label>
+            <label>Event banner max height (in) <input type="range" id="eventBannerMaxHeight" min="1" max="3.5" step="0.1" value="2.5" /> <span id="eventBannerMaxHeightVal"></span></label>
+            <label>Body text vertical offset (in) <input type="range" id="bodyTextOffset" min="-1" max="1" step="0.05" value="0" /> <span id="bodyTextOffsetVal"></span></label>
+          </div>
+          <div id="layoutFlexibleSliders" class="layout-flexible-sliders">
+            <div class="sliders">
+              <label>Logo size (% of max box) <input type="range" id="logoScale" min="20" max="100" value="100" /> <span id="logoScaleVal"></span></label>
+              <label>Center band vertical margin (in) <input type="range" id="centerBandMargin" min="0.08" max="0.55" step="0.02" value="0.2" /> <span id="centerBandMarginVal"></span></label>
+              <label>Accessory row gap (in) <input type="range" id="accessoryGap" min="0.04" max="0.35" step="0.02" value="0.12" /> <span id="accessoryGapVal"></span></label>
+            </div>
+          </div>
+          <div class="sliders layout-core-sliders">
+            <label>Company name max font (pt) <input type="range" id="companyFontMax" min="18" max="96" value="52" /> <span id="companyFontMaxVal"></span></label>
+            <label>Company name min font (pt) <input type="range" id="companyFontMin" min="10" max="48" value="16" /> <span id="companyFontMinVal"></span></label>
+            <label>Booth # max font (pt) <input type="range" id="boothFont" min="24" max="120" value="64" /> <span id="boothFontVal"></span></label>
+          </div>
+          <div class="actions stack-actions">
+            <button type="button" id="btnExportLists" class="btn secondary">Export Exhibitor Lists</button>
+            <button type="button" id="btnPrint" class="btn primary">Print / Save as PDF</button>
+            <button type="button" id="btnReset" class="btn secondary">Reset all</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="preview-column" aria-label="Preview">
+      <section class="panel preview-wrap">
+        <h2>Preview <span id="signCount" class="badge"></span></h2>
+        <div id="signPages" class="sign-pages"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // When loaded directly as editor.html, skip start screen logic and initialize editor immediately
+    document.addEventListener("DOMContentLoaded", () => {
+      // Hide any potential start screen remnants (shouldn't exist on this page)
+      const start = document.getElementById("start-screen");
+      if (start) start.hidden = true;
+
+      // Ensure the app shell is visible
+      const app = document.querySelector(".app-shell");
+      if (app) {
+        app.hidden = false;
+        app.style.display = "";
+      }
+
+      // If the global init() already ran, we still want to make sure layout is fresh
+      // The init() in app.js will have already attached event listeners.
+      // Force a layout refresh after load.
+      requestAnimationFrame(() => {
+        if (typeof updatePaperCSS === "function") updatePaperCSS();
+        if (typeof applyGlobalLayoutVars === "function") applyGlobalLayoutVars();
+        if (typeof refitAll === "function") refitAll();
+      });
+    });
+  </script>
+</body>
+</html>

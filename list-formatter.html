@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>List Formatter – Trade Show ID Signs v0.1</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* Additional styles for the formatter page */
+    .formatter-shell {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      height: 100vh;
+      background: #f7f8fa;
+    }
+    .formatter-toolbar {
+      background: #fff;
+      border-right: 1px solid #d1d5db;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .formatter-main {
+      padding: 2rem;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .company-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem;
+      background: #f8f9fb;
+    }
+    .company-item {
+      padding: 0.6rem 0.85rem;
+      border-radius: 6px;
+      margin-bottom: 0.25rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      transition: background 0.1s ease;
+    }
+    .company-item:hover {
+      background: #e8ecf3;
+    }
+    .company-item.selected {
+      background: #1a2332;
+      color: #fff;
+    }
+    .company-item .meta {
+      font-size: 0.8rem;
+      opacity: 0.7;
+    }
+    .company-item.has-logo::after {
+      content: "✓";
+      color: #22c55e;
+      font-weight: 700;
+      margin-left: 0.5rem;
+    }
+    .drop-zone {
+      border: 3px dashed #9aa5b1;
+      border-radius: 12px;
+      padding: 3rem 2rem;
+      text-align: center;
+      max-width: 420px;
+      width: 100%;
+      background: #fff;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .drop-zone.dragover {
+      border-color: #3b82f6;
+      background: #eff6ff;
+    }
+    .drop-zone .preview {
+      max-width: 220px;
+      max-height: 220px;
+      margin: 1rem auto;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .drop-zone p {
+      margin: 0.5rem 0;
+      color: #5c6570;
+    }
+    .logo-actions {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+    }
+    .footer-bar {
+      padding: 1rem 1.25rem;
+      background: #1a2332;
+      color: #f4f6f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer-bar .btn {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="formatter-shell">
+    <!-- Left toolbar -->
+    <aside class="formatter-toolbar">
+      <header class="toolbar-brand">
+        <h1>List Formatter <span class="version">v0.1</span></h1>
+        <p class="subtitle">Assign Company Logos one-by-one</p>
+      </header>
+
+      <div class="toolbar-scroll" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+        <section class="toolbar-section panel" style="margin:0.75rem 0.75rem 0;">
+          <h2>1. Upload CSV</h2>
+          <div class="stack">
+            <label class="file-label">
+              Exhibitor list (.csv)
+              <input type="file" id="csvInput" accept=".csv,text/csv" />
+            </label>
+          </div>
+          <div id="csvStatus" class="status" aria-live="polite"></div>
+        </section>
+
+        <section class="toolbar-section panel" style="margin:0.5rem 0.75rem; flex:1; display:flex; flex-direction:column; min-height:0;">
+          <h2>Companies <span id="companyCount" class="badge"></span></h2>
+          <div id="companyList" class="company-list"></div>
+        </section>
+      </div>
+
+      <div class="footer-bar">
+        <button id="btnExport" class="btn primary">Export Prepared List &amp; Open Editor</button>
+      </div>
+    </aside>
+
+    <!-- Main assignment area -->
+    <main class="formatter-main" id="mainArea">
+      <div id="placeholder" class="panel" style="max-width:420px; text-align:center; padding:2rem;">
+        <p style="font-size:1.1rem; color:#5c6570;">Select a company from the list on the left to upload its logo.</p>
+        <p class="hint" style="margin-top:1rem;">Clicking a company also copies a ready-made Google search string (Company Name + "512x512 png logo") to your clipboard for fast logo hunting.</p>
+      </div>
+
+      <div id="assignPanel" class="panel" hidden style="max-width:480px; width:100%;">
+        <h2 id="assignTitle">Assign Logo</h2>
+        <div id="dropZone" class="drop-zone">
+          <p>Drag &amp; drop PNG/SVG logo here</p>
+          <p class="hint">or click to browse (max 2.5×2.5 in recommended)</p>
+          <input type="file" id="logoFileInput" accept=".png,.svg,image/png,image/svg+xml" hidden />
+          <div id="logoPreview"></div>
+        </div>
+        <div class="logo-actions">
+          <button id="btnClearLogo" class="btn secondary">Clear logo</button>
+        </div>
+        <p id="assignStatus" class="status" style="margin-top:1rem;"></p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Minimal CSV parser (subset of app.js parseCSV)
+    function parseCSV(text) {
+      const rows = [];
+      let i = 0;
+      const n = text.length;
+      function readRow() {
+        const row = [];
+        let field = "";
+        let inQuotes = false;
+        while (i < n) {
+          const c = text[i];
+          if (inQuotes) {
+            if (c === '"') {
+              if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+              inQuotes = false; i++; continue;
+            }
+            field += c; i++; continue;
+          }
+          if (c === '"') { inQuotes = true; i++; continue; }
+          if (c === ",") { row.push(field); field = ""; i++; continue; }
+          if (c === "\r") { i++; continue; }
+          if (c === "\n") { i++; row.push(field); return row; }
+          field += c; i++;
+        }
+        if (field.length || row.length) row.push(field);
+        return row.length ? row : null;
+      }
+      while (i < n) {
+        const row = readRow();
+        if (row && row.some((cell) => String(cell).trim() !== "")) rows.push(row);
+      }
+      return rows;
+    }
+
+    function normalizeHeader(h) {
+      return String(h || "").trim().toLowerCase().replace(/[\s_\-]/g, "");
+    }
+
+    function mapColumns(headers) {
+      const idx = {};
+      headers.forEach((h, col) => { idx[normalizeHeader(h)] = col; });
+      const companyKeys = ["companyname", "company", "name", "exhibitor", "organization"];
+      const boothKeys = ["boothnumber", "booth", "boothno", "stand", "standnumber"];
+      let companyCol = -1, boothCol = -1;
+      for (const k of companyKeys) if (idx[k] !== undefined) { companyCol = idx[k]; break; }
+      for (const k of boothKeys) if (idx[k] !== undefined) { boothCol = idx[k]; break; }
+      return { companyCol, boothCol };
+    }
+
+    let exhibitors = [];
+    let selectedIndex = -1;
+    let currentDataUrl = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function updateCompanyList() {
+      const container = $("companyList");
+      container.innerHTML = "";
+      $("companyCount").textContent = `(${exhibitors.length})`;
+
+      exhibitors.forEach((ex, idx) => {
+        const item = document.createElement("div");
+        item.className = `company-item${idx === selectedIndex ? " selected" : ""}${ex.logoDataUrl ? " has-logo" : ""}`;
+        item.innerHTML = `
+          <div>
+            <div><strong>${ex.company}</strong></div>
+            <div class="meta">Booth ${ex.booth}</div>
+          </div>
+        `;
+        item.onclick = () => selectCompany(idx);
+        container.appendChild(item);
+      });
+    }
+
+    function selectCompany(idx) {
+      selectedIndex = idx;
+      updateCompanyList();
+
+      const ex = exhibitors[idx];
+      $("placeholder").hidden = true;
+      $("assignPanel").hidden = false;
+
+      $("assignTitle").textContent = `Assign Logo for ${ex.company}`;
+
+      // Clever helper: copy ready-to-paste Google search string
+      const searchText = `${ex.company} 512x512 png logo`;
+      const status = $("assignStatus");
+
+      navigator.clipboard.writeText(searchText).then(() => {
+        status.textContent = `✓ Copied to clipboard: "${searchText}"`;
+        status.className = "status ok";
+        // Clear the message after a few seconds so it doesn't linger
+        setTimeout(() => {
+          if (status.textContent.includes("Copied to clipboard")) {
+            status.textContent = "";
+            status.className = "status";
+          }
+        }, 2800);
+      }).catch(() => {
+        // Fallback if clipboard is blocked (rare)
+        status.textContent = `Copy manually: ${searchText}`;
+        status.className = "status";
+      });
+
+      // Show preview if exists
+      renderLogoPreview(ex.logoDataUrl);
+    }
+
+    function renderLogoPreview(dataUrl) {
+      const previewContainer = $("logoPreview");
+      previewContainer.innerHTML = "";
+      if (!dataUrl) {
+        return;
+      }
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.className = "preview";
+      img.alt = "Company logo preview";
+      previewContainer.appendChild(img);
+    }
+
+    function handleLogoFile(file) {
+      if (!file || selectedIndex < 0) return;
+
+      if (!file.type.startsWith("image/")) {
+        const s = $("assignStatus");
+        s.textContent = "Please upload a PNG or SVG image.";
+        s.className = "status err";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        exhibitors[selectedIndex].logoDataUrl = dataUrl;
+        currentDataUrl = dataUrl;
+
+        // Update preview
+        renderLogoPreview(dataUrl);
+
+        const s = $("assignStatus");
+        s.textContent = "Logo saved for this company.";
+        s.className = "status ok";
+
+        updateCompanyList(); // refresh checkmark
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setupDropZone() {
+      const zone = $("dropZone");
+      const fileInput = $("logoFileInput");
+
+      zone.onclick = () => fileInput.click();
+
+      fileInput.onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) handleLogoFile(f);
+        fileInput.value = "";
+      };
+
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+      });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        const f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleLogoFile(f);
+      });
+
+      $("btnClearLogo").onclick = () => {
+        if (selectedIndex < 0) return;
+        exhibitors[selectedIndex].logoDataUrl = null;
+        $("logoPreview").innerHTML = "";
+        $("assignStatus").textContent = "Logo cleared.";
+        $("assignStatus").className = "status";
+        updateCompanyList();
+      };
+    }
+
+    function loadCSVFile(file) {
+      const status = $("csvStatus");
+      status.className = "status";
+      status.textContent = "";
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const text = String(reader.result || "").replace(/^\uFEFF/, "");
+          const rows = parseCSV(text);
+          if (!rows.length) throw new Error("CSV is empty.");
+
+          const headers = rows[0].map((c) => String(c).trim());
+          const { companyCol, boothCol } = mapColumns(headers);
+          if (companyCol < 0 || boothCol < 0) {
+            throw new Error('Could not find "CompanyName" and "BoothNumber" columns.');
+          }
+
+          exhibitors = [];
+          const dataRows = rows.slice(1);
+          for (const r of dataRows) {
+            const company = String(r[companyCol] ?? "").trim();
+            const booth = String(r[boothCol] ?? "").trim();
+            if (!company && !booth) continue;
+            exhibitors.push({ company: company || "—", booth: booth || "—", logoDataUrl: null });
+          }
+
+          if (!exhibitors.length) throw new Error("No data rows found.");
+
+          status.className = "status ok";
+          status.textContent = `Loaded ${exhibitors.length} exhibitor(s). Click a name to assign logo.`;
+          updateCompanyList();
+
+          // Auto-select first
+          if (exhibitors.length) selectCompany(0);
+        } catch (e) {
+          exhibitors = [];
+          status.className = "status err";
+          status.textContent = e.message || String(e);
+          updateCompanyList();
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportAndGo() {
+      if (!exhibitors.length) {
+        alert("Please upload a CSV first.");
+        return;
+      }
+
+      const payload = {
+        version: "0.1",
+        generatedAt: new Date().toISOString(),
+        exhibitors: exhibitors.map((e) => ({
+          company: e.company,
+          booth: e.booth,
+          logoDataUrl: e.logoDataUrl || null
+        }))
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "prepared-companies-with-logos.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      // Navigate to the dedicated Editor page after short delay
+      setTimeout(() => {
+        window.location.href = "editor.html";
+      }, 650);
+    }
+
+    function wireEvents() {
+      $("csvInput").addEventListener("change", (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) loadCSVFile(f);
+      });
+
+      $("btnExport").addEventListener("click", exportAndGo);
+
+      // Keyboard support: Esc clears selection
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && selectedIndex >= 0) {
+          selectedIndex = -1;
+          updateCompanyList();
+          $("assignPanel").hidden = true;
+          $("placeholder").hidden = false;
+        }
+      });
+    }
+
+    function init() {
+      setupDropZone();
+      wireEvents();
+      // Show placeholder initially
+      $("placeholder").hidden = false;
+      $("assignPanel").hidden = true;
+    }
+
+    init();
+  </script>
+</body>
+</html>
